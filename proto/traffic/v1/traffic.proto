@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+// The contract between the coordinator, the four intersections and the gateway.
+// Rule for changing this file: never reuse or renumber a field. Only add new ones.
+package traffic.v1;
+
+// Served by the coordinator process.
+service CoordinatorService {
+  // UNARY: one question, one answer.
+  rpc GetCityStatus(GetCityStatusRequest) returns (GetCityStatusResponse);
+
+  // UNARY: ask for a green corridor. The caller picks corridor_id, so sending
+  // the same request twice gives the same corridor (safe to retry).
+  rpc RequestGreenCorridor(RequestGreenCorridorRequest) returns (RequestGreenCorridorResponse);
+
+  // CLIENT STREAMING: many vehicle counts go up, one summary comes back.
+  rpc ReportVehicleCounts(stream ReportVehicleCountsRequest) returns (ReportVehicleCountsResponse);
+
+  // SERVER STREAMING: one request, then a new signal plan each time it changes.
+  rpc WatchSignalPlan(WatchSignalPlanRequest) returns (stream WatchSignalPlanResponse);
+
+  // BIDIRECTIONAL STREAMING: heartbeats go up while live orders come down.
+  rpc Coordinate(stream CoordinateRequest) returns (stream CoordinateResponse);
+}
+
+// Served by every intersection process. The gateway reads it directly, so the
+// dashboard keeps working when the coordinator is dead.
+service IntersectionService {
+  // SERVER STREAMING: the live state of this intersection.
+  rpc WatchStatus(WatchStatusRequest) returns (stream WatchStatusResponse);
+}
+
+// Two roads cross at each intersection.
+enum Axis {
+  AXIS_UNSPECIFIED = 0;
+  AXIS_NORTH_SOUTH = 1;
+  AXIS_EAST_WEST = 2;
+}
+
+enum LightColor {
+  LIGHT_COLOR_UNSPECIFIED = 0;
+  LIGHT_COLOR_RED = 1;
+  LIGHT_COLOR_YELLOW = 2;
+  LIGHT_COLOR_GREEN = 3;
+}
+
+enum SignalMode {
+  SIGNAL_MODE_UNSPECIFIED = 0;
+  // Safe fallback: fixed green times, no coordinator needed.
+  SIGNAL_MODE_FIXED_TIME = 1;
+  // Following the coordinator's plan.
+  SIGNAL_MODE_COORDINATED = 2;
+}
+
+enum CorridorState {
+  CORRIDOR_STATE_UNSPECIFIED = 0;
+  // Waiting until every light on the route is green.
+  CORRIDOR_STATE_CLEARING = 1;
+  // The ambulance is moving.
+  CORRIDOR_STATE_DRIVING = 2;
+  CORRIDOR_STATE_DONE = 3;
+}
+
+message Lights {
+  LightColor north_south = 1;
+  LightColor east_west = 2;
+}
+
+message SignalPlan {
+  string intersection_id = 1;
+  uint32 version = 2;
+  uint32 north_south_green_seconds = 3;
+  uint32 east_west_green_seconds = 4;
+}
+
+message GreenCorridor {
+  string corridor_id = 1;
+  CorridorState state = 2;
+  // How many intersections the ambulance has already passed.
+  uint32 intersections_passed = 3;
+}
+
+// ---- GetCityStatus ----
+
+message GetCityStatusRequest {}
+
+message GetCityStatusResponse {
+  // Changes after a restart, so you can see it is really a new process.
+  uint32 process_id = 1;
+  repeated string connected_intersections = 2;
+  GreenCorridor corridor = 3;
+  CallCounts call_counts = 4;
+}
+
+// How often each call type was used since this coordinator process started.
+message CallCounts {
+  uint32 unary_calls = 1;
+  uint32 client_stream_messages = 2;
+  uint32 server_stream_messages = 3;
+  uint32 bidi_stream_messages = 4;
+}
+
+// ---- RequestGreenCorridor ----
+
+message RequestGreenCorridorRequest {
+  string corridor_id = 1;
+}
+
+message RequestGreenCorridorResponse {
+  GreenCorridor corridor = 1;
+}
+
+// ---- ReportVehicleCounts ----
+
+// Vehicles that arrived in the last second. Simulated data.
+message ReportVehicleCountsRequest {
+  string intersection_id = 1;
+  uint32 north_south_arrivals = 2;
+  uint32 east_west_arrivals = 3;
+}
+
+message ReportVehicleCountsResponse {
+  uint32 readings_received = 1;
+  uint32 total_vehicles = 2;
+}
+
+// ---- WatchSignalPlan ----
+
+message WatchSignalPlanRequest {
+  string intersection_id = 1;
+}
+
+message WatchSignalPlanResponse {
+  SignalPlan plan = 1;
+}
+
+// ---- Coordinate ----
+
+// Heartbeat from an intersection: "I am alive and these are my lights".
+message CoordinateRequest {
+  string intersection_id = 1;
+  Lights lights = 2;
+}
+
+// The full order, repeated in every reply. A lost message does no harm, because
+// the next one carries the same information again.
+message CoordinateResponse {
+  // Hold this road green for the ambulance. AXIS_UNSPECIFIED means "no hold".
+  Axis hold_green_axis = 1;
+}
+
+// ---- WatchStatus ----
+
+message WatchStatusRequest {}
+
+message WatchStatusResponse {
+  IntersectionStatus status = 1;
+}
+
+message IntersectionStatus {
+  string intersection_id = 1;
+  SignalMode mode = 2;
+  Lights lights = 3;
+  // Milliseconds until the next light change. 0 while held for an ambulance.
+  uint32 phase_remaining_ms = 4;
+  uint32 north_south_green_seconds = 5;
+  uint32 east_west_green_seconds = 6;
+  Axis hold_green_axis = 7;
+  // Simulated vehicles waiting now, and passed since this process started.
+  uint32 north_south_queue = 8;
+  uint32 east_west_queue = 9;
+  uint32 north_south_passed = 10;
+  uint32 east_west_passed = 11;
+}

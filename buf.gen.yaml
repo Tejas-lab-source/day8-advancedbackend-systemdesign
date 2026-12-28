@@ -1,0 +1,15 @@
+# Turns proto/*.proto into typed TypeScript in src/generated.
+version: v2
+clean: true
+plugins:
+  - local: ["node", "node_modules/ts-proto/protoc-gen-ts_proto"]
+    out: src/generated
+    opt:
+      - outputServices=grpc-js
+      # Node runs our .ts files directly, so imports need ".ts" and enums must be plain objects.
+      - importSuffix=.ts
+      - enumsAsLiterals=true
+      - esModuleInterop=true
+      - unrecognizedEnum=false
+      - useExactTypes=false
+      - outputPartialMethods=false

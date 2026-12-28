@@ -1,0 +1,82 @@
+# One command: docker compose up --build
+x-service: &service
+  build: .
+  image: day08-traffic-coordination
+  init: true
+  environment: &env
+    BIND_HOST: 0.0.0.0
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 20s
+  start_interval: 1s
+
+services:
+  # The supervisor (port 7050) starts the coordinator (port 7051) as its child process.
+  # There is no restart policy on purpose: in the demo YOU decide when it comes back.
+  coordinator:
+    <<: *service
+    command: node src/supervisor/main.ts
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "src/shared/health-check.ts", "127.0.0.1:7051"]
+
+  intersection-a:
+    <<: *service
+    command: node src/intersection/main.ts A
+    environment:
+      <<: *env
+      COORDINATOR_ADDRESS: coordinator:7051
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "src/shared/health-check.ts", "127.0.0.1:7061"]
+
+  intersection-b:
+    <<: *service
+    command: node src/intersection/main.ts B
+    environment:
+      <<: *env
+      COORDINATOR_ADDRESS: coordinator:7051
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "src/shared/health-check.ts", "127.0.0.1:7062"]
+
+  intersection-c:
+    <<: *service
+    command: node src/intersection/main.ts C
+    environment:
+      <<: *env
+      COORDINATOR_ADDRESS: coordinator:7051
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "src/shared/health-check.ts", "127.0.0.1:7063"]
+
+  intersection-d:
+    <<: *service
+    command: node src/intersection/main.ts D
+    environment:
+      <<: *env
+      COORDINATOR_ADDRESS: coordinator:7051
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "src/shared/health-check.ts", "127.0.0.1:7064"]
+
+  gateway:
+    <<: *service
+    command: node src/gateway/main.ts
+    environment:
+      <<: *env
+      SUPERVISOR_ADDRESS: coordinator:7050
+      COORDINATOR_ADDRESS: coordinator:7051
+      INTERSECTION_A_ADDRESS: intersection-a:7061
+      INTERSECTION_B_ADDRESS: intersection-b:7062
+      INTERSECTION_C_ADDRESS: intersection-c:7063
+      INTERSECTION_D_ADDRESS: intersection-d:7064
+    ports:
+      # 127.0.0.1 keeps the kill button on your own computer only.
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

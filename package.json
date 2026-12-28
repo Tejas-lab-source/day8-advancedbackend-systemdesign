@@ -1,0 +1,50 @@
+{
+  "name": "day08-grpc-traffic-coordination",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Day 08/21 - gRPC: simulated traffic signals coordinated over typed, binary, streaming calls",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "npm run build:web && npm run services",
+    "services": "concurrently --kill-others --raw \"npm:service:*\"",
+    "service:coordinator": "node src/supervisor/main.ts",
+    "service:a": "node src/intersection/main.ts A",
+    "service:b": "node src/intersection/main.ts B",
+    "service:c": "node src/intersection/main.ts C",
+    "service:d": "node src/intersection/main.ts D",
+    "service:gateway": "node src/gateway/main.ts",
+    "build:web": "vite build web",
+    "proto:generate": "buf generate",
+    "proto:lint": "buf lint",
+    "demo:kill": "node scripts/demo.ts kill",
+    "demo:start": "node scripts/demo.ts start",
+    "demo:ambulance": "node scripts/demo.ts ambulance",
+    "measure:size": "node scripts/measure-size.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:failure": "vitest run tests/integration"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@grpc/grpc-js": "1.14.7",
+    "concurrently": "10.1.0",
+    "grpc-health-check": "2.1.0"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "1.76.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ts-proto": "2.25.14",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

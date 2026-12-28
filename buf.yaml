@@ -1,0 +1,11 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+# "buf breaking" compares the .proto files with an older version and fails
+# if a change would break old clients (for example, a renumbered field).
+breaking:
+  use:
+    - WIRE_JSON

@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+// Only for the failure demo. A real system would never expose this.
+package demo.v1;
+
+// Served by the supervisor, the small parent process of the coordinator.
+service DemoControlService {
+  // Not safe to repeat: a late retry could kill the NEW coordinator.
+  rpc KillCoordinator(KillCoordinatorRequest) returns (KillCoordinatorResponse);
+  // Safe to repeat: starting a running coordinator does nothing.
+  rpc StartCoordinator(StartCoordinatorRequest) returns (StartCoordinatorResponse);
+}
+
+message KillCoordinatorRequest {}
+
+message KillCoordinatorResponse {
+  // 0 if nothing was running.
+  uint32 killed_process_id = 1;
+}
+
+message StartCoordinatorRequest {}
+
+message StartCoordinatorResponse {
+  uint32 process_id = 1;
+}

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:web
+      - run: npm run test:unit
+      - name: Failure tests with real processes
+        run: npm run test:failure
+      - name: npm start works on this system
+        shell: bash
+        run: |
+          npm start &
+          for i in $(seq 40); do curl -sf localhost:8080/healthz && break; sleep 1; done
+          sleep 5
+          npm run demo:kill
+          sleep 6
+          curl -s localhost:8080/api/snapshot | grep '"mode":"fixed-time"'
+          npm run demo:start
+          sleep 6
+          curl -s localhost:8080/api/snapshot | grep '"mode":"coordinated"'
+
+  proto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run proto:lint
+      - name: Generated code matches the .proto files
+        run: npm run proto:generate && git diff --exit-code src/generated
+      - name: No change that breaks old clients
+        if: github.event_name == 'pull_request'
+        run: |
+          if git cat-file -e origin/${{ github.base_ref }}:proto; then
+            npx buf breaking --against ".git#ref=origin/${{ github.base_ref }}"
+          else
+            echo "The base branch has no .proto files yet, nothing to compare."
+          fi
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --detach --wait
+      - name: Kill the coordinator, expect safe mode, start it, expect a rejoin
+        run: |
+          count() { curl -s localhost:8080/api/snapshot | grep -o "\"mode\":\"$1\"" | wc -l; }
+          wait_for() { for i in $(seq 30); do [ "$(count "$1")" = 4 ] && echo "4 x $1" && return; sleep 1; done; exit 1; }
+          wait_for coordinated
+          docker compose exec -T gateway node scripts/demo.ts kill
+          wait_for fixed-time
+          docker compose exec -T gateway node scripts/demo.ts start
+          wait_for coordinated
+          docker compose kill coordinator
+          wait_for fixed-time
+          docker compose start coordinator
+          wait_for coordinated
+          curl -s localhost:8080/api/snapshot | grep '"unsafe":0'
+      - if: always()
+        run: docker compose logs --no-color | tail -100

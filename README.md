@@ -118,7 +118,6 @@ The logs tell the same story (from a real run):
 [GRPC]      20:43:37.928 intersection-B Coordinate stream lost (UNAVAILABLE), retry 1 in 291 ms
 [GRPC]      20:43:38.220 intersection-B Coordinate stream lost (UNAVAILABLE), retry 2 in 309 ms
 [SAFE-MODE] 20:43:40.778 intersection-B ON: coordinator is silent, using fixed 8s / 8s green
-[GRPC]      20:43:43.359 coordinator    listening on port 50051, process 103
 [GRPC]      20:43:44.183 coordinator    intersection B joined (1/4 connected)
 [SAFE-MODE] 20:43:44.187 intersection-B OFF: following the coordinator again
 ```

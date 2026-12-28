@@ -4,7 +4,7 @@ import { makeGenericClientConstructor, type ServiceError } from "@grpc/grpc-js";
 import { service } from "grpc-health-check";
 import { CLIENT_OPTIONS, deadlineIn, INSECURE } from "./grpc-client.ts";
 
-const address = process.argv[2] ?? "127.0.0.1:50051";
+const address = process.argv[2] ?? "127.0.0.1:7051";
 const HealthClient = makeGenericClientConstructor(service, "Health");
 const client = new HealthClient(address, INSECURE, CLIENT_OPTIONS);
 

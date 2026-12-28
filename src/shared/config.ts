@@ -11,15 +11,16 @@ export type IntersectionId = (typeof INTERSECTION_IDS)[number];
 // 127.0.0.1 means "only this computer". Docker Compose sets 0.0.0.0 so containers can reach each other.
 export const BIND_HOST = env.BIND_HOST ?? "127.0.0.1";
 
+// Not the usual gRPC port 50051: Windows often reserves ports in that range (error EACCES).
 export const PORTS = {
   gateway: Number(env.GATEWAY_PORT ?? 8080),
-  supervisor: Number(env.SUPERVISOR_PORT ?? 50050),
-  coordinator: Number(env.COORDINATOR_PORT ?? 50051),
+  supervisor: Number(env.SUPERVISOR_PORT ?? 7050),
+  coordinator: Number(env.COORDINATOR_PORT ?? 7051),
   intersections: {
-    A: Number(env.INTERSECTION_A_PORT ?? 50061),
-    B: Number(env.INTERSECTION_B_PORT ?? 50062),
-    C: Number(env.INTERSECTION_C_PORT ?? 50063),
-    D: Number(env.INTERSECTION_D_PORT ?? 50064),
+    A: Number(env.INTERSECTION_A_PORT ?? 7061),
+    B: Number(env.INTERSECTION_B_PORT ?? 7062),
+    C: Number(env.INTERSECTION_C_PORT ?? 7063),
+    D: Number(env.INTERSECTION_D_PORT ?? 7064),
   },
 };
 

@@ -14,6 +14,7 @@ afterAll(() => city.stop());
 
 it("kill the coordinator: safe mode, lights keep changing, rejoin, never both roads open", async () => {
   await city.until("all follow the coordinator", coordinated, 20_000);
+  const watchedSince = performance.now();
 
   const { killedProcessId } = await city.kill();
   expect(killedProcessId).toBeGreaterThan(0);
@@ -36,6 +37,9 @@ it("kill the coordinator: safe mode, lights keep changing, rejoin, never both ro
   const rejoinMs = await city.until("all rejoin on their own", coordinated, 10_000);
   console.log(`all 4 rejoined ${(rejoinMs / 1_000).toFixed(1)} s after the start command`);
 
-  expect(city.history.length).toBeGreaterThan(200);
+  // Make sure we really watched all the time: about 16 messages per second arrive.
+  // We ask for 8, because timers are less exact on some systems.
+  const watchedSeconds = (performance.now() - watchedSince) / 1_000;
+  expect(city.history.length).toBeGreaterThan(watchedSeconds * 8);
   expect(city.history.filter((status) => !status.lights || !isSafe(status.lights))).toEqual([]);
 });

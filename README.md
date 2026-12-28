@@ -20,7 +20,7 @@ _Screenshots and the video link will go here._
 
 ## Architecture
 
-Every box is its own process. Every solid line is gRPC. Only the browser uses HTTP.
+Every box is its own process. Every solid line is gRPC. The dotted lines are not: the browser uses HTTP, and the supervisor controls a child process.
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ flowchart LR
     C[Intersection C]
     D[Intersection D]
   end
-  S[Supervisor<br/>demo only] -->|starts and kills| CO[Coordinator]
+  S[Supervisor<br/>demo only] -.->|starts and kills the process| CO[Coordinator]
   crossings -->|client stream: vehicle counts| CO
   CO -->|server stream: signal plans| crossings
   crossings <-->|bidirectional stream: heartbeats and orders| CO
